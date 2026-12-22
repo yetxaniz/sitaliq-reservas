@@ -1,0 +1,252 @@
+/*!
+ * SITALIQ · calendario de reservas para la web del negocio
+ *
+ * Uso (pegar en la web, donde se quiera ver el calendario):
+ *   <div id="sitaliq-reservas"></div>
+ *   <script src=".../sitaliq.js" data-negocio="identificador" data-url="https://xxxx.supabase.co"
+ *           data-key="clave-publica" data-idioma="es" data-color="#5E4636" defer></script>
+ *
+ * Opcionales: data-destino="#otro-id"  data-privacidad="https://.../privacidad"
+ *             data-fondo="#ffffff"  data-texto="#2B2019"
+ */
+(function () {
+  'use strict';
+  var script = document.currentScript;
+  if (!script) return;
+  var ds = script.dataset;
+  var cfg = {
+    negocio: ds.negocio, url: (ds.url || '').replace(/\/+$/, ''), key: ds.key || '',
+    idioma: ['es', 'en', 'fr'].indexOf(ds.idioma) >= 0 ? ds.idioma : 'es',
+    color: ds.color || '#5E4636', fondo: ds.fondo || '#ffffff', texto: ds.texto || '#2B2019',
+    privacidad: ds.privacidad || '', destino: ds.destino || '#sitaliq-reservas'
+  };
+
+  var T = {
+    es: {
+      personas: 'Personas', elegirDia: 'Elija un día', horas: 'Horas disponibles', sinHoras: 'No quedan mesas libres este día. Pruebe otro día.',
+      cargando: 'Cargando…', nombre: 'Nombre y apellidos', contacto: 'Correo electrónico', telefono: 'Teléfono (opcional)', comentarios: 'Comentarios (opcional)',
+      comentariosPh: 'Alergias, trona, celebración…', reservar: 'Reservar', enviando: 'Enviando…',
+      confirmada: '¡Reserva confirmada!', pendiente: 'Solicitud recibida', pendienteTxt: 'El restaurante confirmará su reserva en breve.',
+      codigo: 'Código de reserva', otra: 'Hacer otra reserva', cambiar: 'Cambiar', grupo: 'Para grupos de más de {n} personas, contacte con nosotros',
+      llamar: 'llamando al', privacidad: 'Sus datos se usarán solo para gestionar esta reserva.', politica: 'Política de privacidad',
+      error: 'No se ha podido conectar. Inténtelo de nuevo en unos minutos.', pers: 'pers.',
+      pausado: 'Ahora mismo no aceptamos reservas online.', pausadoTel: 'Puede reservar llamando al',
+      E: { NOMBRE: 'Escriba su nombre y apellidos.', CONTACTO: 'Escriba un correo electrónico válido.', TELEFONO: 'Escriba un teléfono válido o déjelo vacío.', PERSONAS: 'Número de personas no válido.',
+        HORA_NO_DISPONIBLE: 'Lo sentimos, esa hora acaba de ocuparse. Elija otra.', LIMITE_CLIENTE: 'Ya tiene el máximo de reservas para ese día.',
+        DEMASIADAS: 'Hay muchas solicitudes ahora mismo. Inténtelo en unos minutos.', NEGOCIO_NO_EXISTE: 'Calendario mal configurado (negocio no encontrado).', ONLINE_PAUSADO: 'Ahora mismo no aceptamos reservas online.',
+        COMENTARIOS: 'El comentario es demasiado largo.' }
+    },
+    en: {
+      personas: 'Guests', elegirDia: 'Choose a day', horas: 'Available times', sinHoras: 'No tables left on this day. Please try another day.',
+      cargando: 'Loading…', nombre: 'Full name', contacto: 'Email', telefono: 'Phone (optional)', comentarios: 'Comments (optional)',
+      comentariosPh: 'Allergies, high chair, celebration…', reservar: 'Book', enviando: 'Sending…',
+      confirmada: 'Booking confirmed!', pendiente: 'Request received', pendienteTxt: 'The restaurant will confirm your booking shortly.',
+      codigo: 'Booking code', otra: 'Make another booking', cambiar: 'Change', grupo: 'For groups of more than {n}, please contact us',
+      llamar: 'by calling', privacidad: 'Your details will only be used to manage this booking.', politica: 'Privacy policy',
+      error: 'Could not connect. Please try again in a few minutes.', pers: 'guests',
+      pausado: 'We are not taking online bookings right now.', pausadoTel: 'You can book by calling',
+      E: { NOMBRE: 'Please enter your full name.', CONTACTO: 'Please enter a valid email address.', TELEFONO: 'Please enter a valid phone number or leave it empty.', PERSONAS: 'Invalid number of guests.',
+        HORA_NO_DISPONIBLE: 'Sorry, that time has just been taken. Please choose another.', LIMITE_CLIENTE: 'You already have the maximum bookings for that day.',
+        DEMASIADAS: 'Too many requests right now. Please try again in a few minutes.', NEGOCIO_NO_EXISTE: 'Booking calendar misconfigured (business not found).', ONLINE_PAUSADO: 'We are not taking online bookings right now.',
+        COMENTARIOS: 'The comment is too long.' }
+    },
+    fr: {
+      personas: 'Personnes', elegirDia: 'Choisissez un jour', horas: 'Horaires disponibles', sinHoras: 'Plus de tables libres ce jour-là. Essayez un autre jour.',
+      cargando: 'Chargement…', nombre: 'Nom et prénom', contacto: 'E-mail', telefono: 'Téléphone (facultatif)', comentarios: 'Commentaires (facultatif)',
+      comentariosPh: 'Allergies, chaise haute, anniversaire…', reservar: 'Réserver', enviando: 'Envoi…',
+      confirmada: 'Réservation confirmée !', pendiente: 'Demande reçue', pendienteTxt: 'Le restaurant confirmera votre réservation sous peu.',
+      codigo: 'Code de réservation', otra: 'Faire une autre réservation', cambiar: 'Modifier', grupo: 'Pour les groupes de plus de {n} personnes, contactez-nous',
+      llamar: 'au', privacidad: 'Vos données ne serviront qu’à gérer cette réservation.', politica: 'Politique de confidentialité',
+      error: 'Connexion impossible. Réessayez dans quelques minutes.', pers: 'pers.',
+      pausado: 'Nous ne prenons pas de réservations en ligne pour le moment.', pausadoTel: 'Vous pouvez réserver en appelant le',
+      E: { NOMBRE: 'Indiquez vos nom et prénom.', CONTACTO: 'Indiquez une adresse e-mail valide.', TELEFONO: 'Indiquez un téléphone valide ou laissez le champ vide.', PERSONAS: 'Nombre de personnes non valide.',
+        HORA_NO_DISPONIBLE: 'Désolé, cet horaire vient d’être pris. Choisissez-en un autre.', LIMITE_CLIENTE: 'Vous avez déjà le maximum de réservations pour ce jour.',
+        DEMASIADAS: 'Trop de demandes en ce moment. Réessayez dans quelques minutes.', NEGOCIO_NO_EXISTE: 'Calendrier mal configuré (établissement introuvable).', ONLINE_PAUSADO: 'Nous ne prenons pas de réservations en ligne pour le moment.',
+        COMENTARIOS: 'Le commentaire est trop long.' }
+    }
+  }[cfg.idioma];
+  var LOCALE = { es: 'es-ES', en: 'en-GB', fr: 'fr-FR' }[cfg.idioma];
+
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  // Fechas como texto AAAA-MM-DD y cálculos en UTC: sin saltos por zona horaria
+  function aFecha(s) { var p = s.split('-'); return new Date(Date.UTC(+p[0], +p[1] - 1, +p[2])); }
+  function aTexto(d) { return d.getUTCFullYear() + '-' + pad(d.getUTCMonth() + 1) + '-' + pad(d.getUTCDate()); }
+  function sumar(s, n) { var d = aFecha(s); d.setUTCDate(d.getUTCDate() + n); return aTexto(d); }
+  function fmt(s, op) { var t = new Intl.DateTimeFormat(LOCALE, Object.assign({ timeZone: 'UTC' }, op)).format(aFecha(s)); return t.charAt(0).toUpperCase() + t.slice(1); }
+
+  function rpc(nombre, cuerpo) {
+    var h = { 'Content-Type': 'application/json', apikey: cfg.key };
+    if (/^eyJ/.test(cfg.key)) h.Authorization = 'Bearer ' + cfg.key; // clave "anon" antigua (JWT)
+    return fetch(cfg.url + '/rest/v1/rpc/' + nombre, { method: 'POST', headers: h, body: JSON.stringify(cuerpo) })
+      .then(function (r) {
+        return r.json().catch(function () { return null; }).then(function (j) {
+          if (!r.ok) { var e = new Error((j && j.message) || 'HTTP ' + r.status); e.codigo = (j && j.message) || ''; throw e; }
+          return j;
+        });
+      });
+  }
+  function textoError(e) { return (e && T.E[e.codigo]) || T.error; }
+
+  // ------------------------------------------------------------ montaje
+  var host = document.querySelector(cfg.destino);
+  if (!host) { host = document.createElement('div'); script.parentNode.insertBefore(host, script); }
+  var root = host.attachShadow ? host.attachShadow({ mode: 'open' }) : host;
+
+  var CSS = ':host{all:initial;display:block;font-family:inherit;color:' + cfg.texto + '}' +
+    '*{box-sizing:border-box}.rw{font-family:inherit;color:inherit;background:' + cfg.fondo + ';border:1px solid rgba(0,0,0,.12);border-radius:16px;padding:20px;max-width:560px;margin:0 auto;line-height:1.4;font-size:16px}' +
+    '.rw h3{font-size:15px;margin:18px 0 10px;font-weight:600;letter-spacing:.02em}.rw h3:first-child{margin-top:0}' +
+    '.pers{display:flex;align-items:center;gap:14px}.pers button{width:40px;height:40px;border-radius:50%;border:1px solid ' + cfg.color + ';background:transparent;color:' + cfg.color + ';font-size:20px;cursor:pointer;line-height:1}' +
+    '.pers button:disabled{opacity:.35;cursor:default}.pers b{font-size:20px;min-width:28px;text-align:center}' +
+    '.mes{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}.mes b{}' +
+    '.mes button{border:0;background:transparent;font-size:22px;cursor:pointer;color:' + cfg.color + ';padding:4px 12px}.mes button:disabled{opacity:.25;cursor:default}' +
+    '.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center}.cal .dsem{font-size:12px;opacity:.6;padding:4px 0}' +
+    '.cal button{aspect-ratio:1;border:1px solid transparent;border-radius:10px;background:rgba(0,0,0,.04);color:inherit;font:inherit;cursor:pointer;min-height:36px}' +
+    '.cal button:hover:not(:disabled){border-color:' + cfg.color + '}.cal button:disabled{background:transparent;opacity:.3;cursor:default;text-decoration:line-through}' +
+    '.cal button.sel{background:' + cfg.color + ';color:#fff}.cal .hoy{font-weight:700}' +
+    '.horas{display:flex;flex-wrap:wrap;gap:8px}.horas button{border:1px solid ' + cfg.color + ';background:transparent;color:' + cfg.color + ';border-radius:10px;padding:8px 14px;font:inherit;cursor:pointer}' +
+    '.horas button.sel,.horas button:hover{background:' + cfg.color + ';color:#fff}' +
+    '.nota{font-size:14px;opacity:.75;margin:6px 0}.err{color:#A4402F;font-size:14px;margin:8px 0}' +
+    'label{display:block;font-size:13px;margin:10px 0 0;opacity:.85}input,textarea{display:block;width:100%;margin-top:4px;font:inherit;color:inherit;background:#fff;border:1px solid rgba(0,0,0,.2);border-radius:10px;padding:10px}' +
+    'textarea{min-height:70px;resize:vertical}input:focus,textarea:focus{outline:2px solid ' + cfg.color + ';outline-offset:0}' +
+    '.resumen{display:flex;justify-content:space-between;align-items:center;gap:8px;background:rgba(0,0,0,.04);border-radius:10px;padding:10px 12px;margin-top:16px}' +
+    '.resumen button,.enlace{border:0;background:none;color:' + cfg.color + ';text-decoration:underline;cursor:pointer;font:inherit;padding:0}' +
+    '.enviar{width:100%;margin-top:16px;border:0;border-radius:10px;background:' + cfg.color + ';color:#fff;font:inherit;font-weight:600;padding:14px;cursor:pointer}.enviar:disabled{opacity:.6}' +
+    '.hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}.ok{text-align:center;padding:12px 0}.ok .cod{font-size:28px;font-weight:700;letter-spacing:.1em;margin:6px 0 14px}' +
+    '.priv{font-size:12px;opacity:.65;margin-top:10px}.priv a{color:inherit}' +
+    '.mensaje{margin:0 0 14px;padding:10px 12px;border-radius:10px;background:rgba(127,127,127,.1);font-size:14px;line-height:1.45}' +
+    '.pie{margin:16px 0 0;padding-top:12px;border-top:1px solid rgba(127,127,127,.25);font-size:13px;opacity:.8}';
+
+  var E = { info: null, personas: 2, mes: null, fecha: null, horas: null, hora: null, cargandoHoras: false, error: '', fin: null };
+
+  function enlaceTel() {
+    return '<a class="enlace" href="tel:' + esc(E.info.telefono.replace(/[^\d+]/g, '')) + '">' + esc(E.info.telefono) + '</a>';
+  }
+  // Dirección, teléfono y correo del local (si los ha rellenado)
+  function pie() {
+    var i = E.info, d = [];
+    if (i.direccion) d.push(esc(i.direccion));
+    if (i.telefono) d.push(enlaceTel());
+    if (i.email) d.push('<a class="enlace" href="mailto:' + esc(i.email) + '">' + esc(i.email) + '</a>');
+    return d.length ? '<p class="pie">' + d.join(' · ') + '</p>' : '';
+  }
+  function pintar() {
+    var h = '<style>' + CSS + '</style><div class="rw" part="contenedor">';
+    if (!E.info) { h += '<p class="nota">' + (E.error ? esc(E.error) : T.cargando) + '</p></div>'; root.innerHTML = h; return; }
+    if (E.fin) { root.innerHTML = h + pintarFin() + pie() + '</div>'; enlazar(); return; }
+    if (E.info.mensaje) h += '<p class="mensaje">' + esc(E.info.mensaje) + '</p>';
+    if (E.info.online === false) {
+      h += '<p class="nota">' + T.pausado + (E.info.telefono ? ' ' + T.pausadoTel + ' ' + enlaceTel() + '.' : '') + '</p>';
+      root.innerHTML = h + pie() + '</div>'; enlazar(); return;
+    }
+    var max = E.info.max_personas;
+    h += '<h3>' + T.personas + '</h3><div class="pers"><button data-p="-1" aria-label="−" ' + (E.personas <= 1 ? 'disabled' : '') + '>−</button><b>' + E.personas +
+      '</b><button data-p="1" aria-label="+" ' + (E.personas >= max ? 'disabled' : '') + '>+</button></div>';
+    if (E.personas >= max) {
+      h += '<p class="nota">' + esc(T.grupo.replace('{n}', max)) + (E.info.telefono ? ' ' + T.llamar + ' <a class="enlace" href="tel:' +
+        esc(E.info.telefono.replace(/[^\d+]/g, '')) + '">' + esc(E.info.telefono) + '</a>' : '') + '.</p>';
+    }
+    h += '<h3>' + T.elegirDia + '</h3>' + pintarMes();
+    if (E.fecha) {
+      h += '<h3>' + T.horas + ' · ' + esc(fmt(E.fecha, { weekday: 'long', day: 'numeric', month: 'long' })) + '</h3>';
+      if (E.cargandoHoras) h += '<p class="nota">' + T.cargando + '</p>';
+      else if (E.horas && !E.horas.length) h += '<p class="nota">' + T.sinHoras + '</p>';
+      else if (E.horas) h += '<div class="horas">' + E.horas.map(function (x) { return '<button data-h="' + x + '" class="' + (x === E.hora ? 'sel' : '') + '">' + x + '</button>'; }).join('') + '</div>';
+    }
+    if (E.hora) {
+      h += '<form novalidate><div class="resumen"><span><b>' + esc(fmt(E.fecha, { weekday: 'short', day: 'numeric', month: 'short' })) + ' · ' + E.hora + ' · ' + E.personas + ' ' + T.pers +
+        '</b></span><button type="button" data-cambiar>' + T.cambiar + '</button></div>' +
+        '<label>' + T.nombre + '<input name="nombre" required maxlength="120" autocomplete="name"></label>' +
+        '<label>' + T.contacto + '<input name="contacto" type="email" required maxlength="200" autocomplete="email" inputmode="email"></label>' +
+        '<label>' + T.telefono + '<input name="telefono" type="tel" maxlength="40" autocomplete="tel" inputmode="tel"></label>' +
+        '<label>' + T.comentarios + '<textarea name="comentarios" maxlength="1000" placeholder="' + esc(T.comentariosPh) + '"></textarea></label>' +
+        '<input class="hp" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+        '<p class="err" role="alert">' + esc(E.error) + '</p>' +
+        '<button class="enviar" type="submit">' + T.reservar + '</button>' +
+        '<p class="priv">' + T.privacidad + (cfg.privacidad ? ' <a href="' + esc(cfg.privacidad) + '" target="_blank" rel="noopener">' + T.politica + '</a>' : '') + '</p></form>';
+    } else if (E.error) h += '<p class="err" role="alert">' + esc(E.error) + '</p>';
+    root.innerHTML = h + pie() + '</div>';
+    enlazar();
+  }
+
+  function abierto(f) {
+    var i = E.info, dsem = (aFecha(f).getUTCDay() + 6) % 7 + 1;
+    return f >= i.hoy && f <= sumar(i.hoy, i.max_dias) && i.dias.indexOf(dsem) >= 0 && i.cerrados.indexOf(f) < 0;
+  }
+
+  function pintarMes() {
+    var i = E.info, m = aFecha(E.mes), ini = aTexto(m);
+    var primero = (m.getUTCDay() + 6) % 7; // lunes = 0
+    var finMes = aFecha(ini); finMes.setUTCMonth(finMes.getUTCMonth() + 1); finMes.setUTCDate(0);
+    var ant = aTexto(new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() - 1, 1)));
+    var sig = aTexto(new Date(Date.UTC(m.getUTCFullYear(), m.getUTCMonth() + 1, 1)));
+    var h = '<div class="mes"><button data-mes="' + ant + '" aria-label="‹" ' + (ini <= i.hoy.slice(0, 8) + '01' ? 'disabled' : '') + '>‹</button><b>' +
+      esc(fmt(ini, { month: 'long', year: 'numeric' })) + '</b><button data-mes="' + sig + '" aria-label="›" ' + (sig > sumar(i.hoy, i.max_dias) ? 'disabled' : '') + '>›</button></div><div class="cal">';
+    for (var k = 0; k < 7; k++) h += '<span class="dsem">' + esc(fmt(sumar('2024-01-01', k), { weekday: 'narrow' })) + '</span>';
+    for (k = 0; k < primero; k++) h += '<span></span>';
+    for (var d = 1; d <= finMes.getUTCDate(); d++) {
+      var f = ini.slice(0, 8) + pad(d);
+      h += '<button data-f="' + f + '" class="' + (f === E.fecha ? 'sel ' : '') + (f === i.hoy ? 'hoy' : '') + '" ' + (abierto(f) ? '' : 'disabled') +
+        ' aria-label="' + esc(fmt(f, { weekday: 'long', day: 'numeric', month: 'long' })) + '">' + d + '</button>';
+    }
+    return h + '</div>';
+  }
+
+  function pintarFin() {
+    var r = E.fin, ok = r.estado === 'confirmada';
+    return '<div class="ok"><h3>' + (ok ? T.confirmada : T.pendiente) + '</h3>' + (ok ? '' : '<p class="nota">' + T.pendienteTxt + '</p>') +
+      '<p><b>' + esc(fmt(r.fecha, { weekday: 'long', day: 'numeric', month: 'long' })) + ' · ' + esc(r.hora) + ' · ' + r.personas + ' ' + T.pers + '</b></p>' +
+      '<p class="nota">' + T.codigo + '</p><div class="cod">' + esc(r.codigo) + '</div><button class="enlace" data-otra>' + T.otra + '</button></div>';
+  }
+
+  function enlazar() {
+    each('[data-p]', function (b) { b.onclick = function () { E.personas = Math.max(1, Math.min(E.info.max_personas, E.personas + +b.dataset.p)); E.hora = null; E.error = ''; if (E.fecha) cargarHoras(); else pintar(); }; });
+    each('[data-mes]', function (b) { b.onclick = function () { E.mes = b.dataset.mes; pintar(); }; });
+    each('[data-f]', function (b) { b.onclick = function () { E.fecha = b.dataset.f; E.hora = null; E.error = ''; cargarHoras(); }; });
+    each('[data-h]', function (b) { b.onclick = function () { E.hora = b.dataset.h; E.error = ''; pintar(); var n = root.querySelector('input[name=nombre]'); if (n) n.focus(); }; });
+    each('[data-cambiar]', function (b) { b.onclick = function () { E.hora = null; E.error = ''; pintar(); }; });
+    each('[data-otra]', function (b) { b.onclick = function () { E.fin = null; E.fecha = null; E.horas = null; E.hora = null; pintar(); }; });
+    var f = root.querySelector('form');
+    if (f) f.onsubmit = enviar;
+  }
+  function each(sel, fn) { Array.prototype.forEach.call(root.querySelectorAll(sel), fn); }
+
+  function cargarHoras() {
+    E.cargandoHoras = true; E.horas = null; pintar();
+    var pedido = E.fecha + '|' + E.personas;
+    rpc('reservas_horas', { p_slug: cfg.negocio, p_fecha: E.fecha, p_personas: E.personas })
+      .then(function (h) { if (pedido === E.fecha + '|' + E.personas) { E.horas = h || []; } })
+      .catch(function (e) { E.horas = null; E.error = textoError(e); })
+      .then(function () { E.cargandoHoras = false; pintar(); });
+  }
+
+  function enviar(ev) {
+    ev.preventDefault();
+    var f = ev.target, btn = f.querySelector('.enviar');
+    if (f.web.value) return; // trampa para robots
+    var datos = { nombre: f.nombre.value.trim(), contacto: f.contacto.value.trim(), telefono: f.telefono.value.trim(), comentarios: f.comentarios.value.trim() };
+    if (datos.nombre.length < 2) return mostrarError(f, T.E.NOMBRE);
+    if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(datos.contacto)) return mostrarError(f, T.E.CONTACTO);
+    if (datos.telefono && !/^\+?[0-9 ().-]{6,25}$/.test(datos.telefono)) return mostrarError(f, T.E.TELEFONO);
+    btn.disabled = true; btn.textContent = T.enviando;
+    rpc('reservas_crear', { p_slug: cfg.negocio, p_fecha: E.fecha, p_hora: E.hora, p_personas: E.personas, p_nombre: datos.nombre,
+      p_contacto: datos.contacto, p_comentarios: datos.comentarios || null, p_idioma: cfg.idioma, p_telefono: datos.telefono || null })
+      .then(function (r) { E.fin = r; E.error = ''; pintar(); host.scrollIntoView({ behavior: 'smooth', block: 'start' }); })
+      .catch(function (e) {
+        btn.disabled = false; btn.textContent = T.reservar;
+        if (e.codigo === 'HORA_NO_DISPONIBLE') { E.hora = null; E.error = textoError(e); cargarHoras(); return; }
+        mostrarError(f, textoError(e));
+      });
+  }
+  function mostrarError(f, msg) { E.error = msg; f.querySelector('.err').textContent = msg; }
+
+  // ------------------------------------------------------------ inicio
+  pintar();
+  if (!cfg.negocio || !/^https:\/\//.test(cfg.url) || !cfg.key) { E.error = T.E.NEGOCIO_NO_EXISTE; pintar(); return; }
+  rpc('reservas_info', { p_slug: cfg.negocio }).then(function (info) {
+    if (!info) throw Object.assign(new Error('x'), { codigo: 'NEGOCIO_NO_EXISTE' });
+    E.info = info; E.mes = info.hoy.slice(0, 8) + '01';
+    E.personas = Math.min(2, info.max_personas);
+    pintar();
+  }).catch(function (e) { E.error = textoError(e); pintar(); });
+})();
