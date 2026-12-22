@@ -1,0 +1,153 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Su reserva</title>
+<style>
+  :root { --tinta:#0F172A; --gris:#64748B; --borde:#E2E8F0; --fondo:#F6F8FA; --primario:#0F5257; --mal:#B91C1C; --mal-suave:#FEE2E2; --ok:#15803D; --ok-suave:#DCFCE7; }
+  * { box-sizing: border-box; }
+  body { margin:0; min-height:100vh; background:var(--fondo); color:var(--tinta);
+         font:16px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Arial, sans-serif;
+         display:flex; align-items:flex-start; justify-content:center; padding:48px 16px; }
+  .caja { width:100%; max-width:420px; background:#fff; border:1px solid var(--borde); border-radius:14px; padding:28px 24px; }
+  h1 { font-size:22px; margin:0 0 4px; }
+  .sub { color:var(--gris); margin:0 0 22px; }
+  .datos { border-top:1px solid var(--borde); border-bottom:1px solid var(--borde); padding:14px 0; margin-bottom:22px; }
+  .fila { display:flex; justify-content:space-between; gap:12px; padding:4px 0; }
+  .fila span:first-child { color:var(--gris); }
+  .fila span:last-child { font-weight:600; text-align:right; }
+  button { width:100%; padding:13px; border-radius:10px; font:inherit; font-weight:600; cursor:pointer; }
+  .cancelar { background:#fff; color:var(--mal); border:1px solid var(--mal); }
+  .cancelar:hover { background:var(--mal-suave); }
+  .cancelar[disabled] { opacity:.6; cursor:default; }
+  .aviso { border-radius:10px; padding:12px 14px; margin-bottom:18px; }
+  .aviso.ok { background:var(--ok-suave); color:var(--ok); }
+  .aviso.mal { background:var(--mal-suave); color:var(--mal); }
+  .nota { color:var(--gris); font-size:14px; margin:14px 0 0; }
+  a { color:var(--primario); }
+  .pie { text-align:center; color:#94A3B8; font-size:12px; margin-top:22px; letter-spacing:.08em; }
+  [hidden] { display:none !important; }
+</style>
+</head>
+<body>
+<main class="caja" id="caja">
+  <p class="sub" id="cargando">…</p>
+</main>
+<script>
+(() => {
+  const URL_API = 'https://ricwcxvdakjusfvrllhp.supabase.co/rest/v1/rpc/';
+  const CLAVE = 'sb_publishable_UEKmVhsTN4KVQHTUCRXsdQ_CccX_C6g'; // clave pública
+
+  const T = {
+    es: { titulo:'Su reserva', local:'Local', dia:'Día', hora:'Hora', personas:'Personas', codigo:'Código',
+          boton:'Cancelar mi reserva', seguro:'Sí, cancelar la reserva', volver:'No, mantenerla', cancelando:'Cancelando…',
+          pregunta:'¿Seguro que quiere cancelar? No se puede deshacer.',
+          hecho:'Reserva cancelada. Gracias por avisar.', ya:'Esta reserva ya está cancelada.',
+          pasada:'Esta reserva ya no se puede cancelar desde aquí.', llame:'Si lo necesita, llame al local',
+          noexiste:'No encontramos esta reserva. Revise el enlace del correo.', error:'No se ha podido conectar. Inténtelo de nuevo.',
+          hasta:'Puede cancelarla hasta la hora de la reserva.' },
+    en: { titulo:'Your booking', local:'Venue', dia:'Date', hora:'Time', personas:'Guests', codigo:'Code',
+          boton:'Cancel my booking', seguro:'Yes, cancel the booking', volver:'No, keep it', cancelando:'Cancelling…',
+          pregunta:'Are you sure you want to cancel? This cannot be undone.',
+          hecho:'Booking cancelled. Thanks for letting us know.', ya:'This booking is already cancelled.',
+          pasada:'This booking can no longer be cancelled here.', llame:'If you need to, call the venue',
+          noexiste:'We could not find this booking. Please check the link in your email.', error:'Could not connect. Please try again.',
+          hasta:'You can cancel until the time of your booking.' },
+    fr: { titulo:'Votre réservation', local:'Établissement', dia:'Date', hora:'Heure', personas:'Personnes', codigo:'Code',
+          boton:'Annuler ma réservation', seguro:'Oui, annuler la réservation', volver:'Non, la garder', cancelando:'Annulation…',
+          pregunta:'Voulez-vous vraiment annuler ? Cette action est définitive.',
+          hecho:'Réservation annulée. Merci de nous avoir prévenus.', ya:'Cette réservation est déjà annulée.',
+          pasada:'Cette réservation ne peut plus être annulée ici.', llame:'Si besoin, appelez l’établissement',
+          noexiste:'Réservation introuvable. Vérifiez le lien de votre e-mail.', error:'Connexion impossible. Réessayez.',
+          hasta:'Vous pouvez annuler jusqu’à l’heure de votre réservation.' },
+  };
+  const navIdioma = (navigator.language || 'es').slice(0, 2);
+  let t = T[navIdioma] || T.es;
+
+  const caja = document.getElementById('caja');
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;', "'":'&#39;' }[c]));
+  const token = (new URLSearchParams(location.hash.slice(1)).get('c') || '').trim();
+
+  const rpc = async (fn, body) => {
+    const r = await fetch(URL_API + fn, {
+      method: 'POST',
+      headers: { apikey: CLAVE, authorization: 'Bearer ' + CLAVE, 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  };
+
+  const fechaLarga = (iso, idioma) => {
+    const [y, m, d] = iso.split('-').map(Number);
+    const f = new Date(Date.UTC(y, m - 1, d, 12));
+    const s = new Intl.DateTimeFormat({ es:'es-ES', en:'en-GB', fr:'fr-FR' }[idioma] || 'es-ES',
+      { weekday:'long', day:'numeric', month:'long', timeZone:'UTC' }).format(f);
+    return s.charAt(0).toUpperCase() + s.slice(1);
+  };
+
+  const telefono = (r) => r.telefono
+    ? `<p class="nota">${t.llame}: <a href="tel:${esc(String(r.telefono).replace(/[^\d+]/g, ''))}">${esc(r.telefono)}</a></p>` : '';
+
+  const pintar = (r, estado) => {
+    const aviso = { hecho:['ok', t.hecho], cancelada:['mal', t.ya], pasada:['mal', t.pasada] }[estado];
+    caja.innerHTML = `
+      <h1>${t.titulo}</h1>
+      <p class="sub">${esc(r.nombre)}</p>
+      ${aviso ? `<div class="aviso ${aviso[0]}">${aviso[1]}</div>` : ''}
+      <div class="datos">
+        <div class="fila"><span>${t.local}</span><span>${esc(r.negocio)}</span></div>
+        <div class="fila"><span>${t.dia}</span><span>${esc(fechaLarga(r.fecha, r.idioma))}</span></div>
+        <div class="fila"><span>${t.hora}</span><span>${esc(r.hora)}</span></div>
+        <div class="fila"><span>${t.personas}</span><span>${esc(r.personas)}</span></div>
+        <div class="fila"><span>${t.codigo}</span><span>#${esc(r.codigo)}</span></div>
+      </div>
+      ${estado === 'activa' ? `
+        <div id="paso1"><button class="cancelar" id="b1">${t.boton}</button><p class="nota">${t.hasta}</p></div>
+        <div id="paso2" hidden>
+          <p>${t.pregunta}</p>
+          <button class="cancelar" id="b2">${t.seguro}</button>
+          <p class="nota" style="text-align:center"><a href="#" id="b3">${t.volver}</a></p>
+        </div>` : ''}
+      ${estado !== 'hecho' ? telefono(r) : ''}
+      <p class="pie">SITALIQ</p>`;
+    if (estado !== 'activa') return;
+    const p1 = document.getElementById('paso1'), p2 = document.getElementById('paso2');
+    document.getElementById('b1').onclick = () => { p1.hidden = true; p2.hidden = false; };
+    document.getElementById('b3').onclick = (e) => { e.preventDefault(); p2.hidden = true; p1.hidden = false; };
+    const b2 = document.getElementById('b2');
+    b2.onclick = async () => {
+      b2.disabled = true; b2.textContent = t.cancelando;
+      try {
+        const res = await rpc('reservas_cancelar', { p_token: token });
+        if (res.ok) return pintar(r, 'hecho');
+        const otra = await rpc('reservas_consultar', { p_token: token });
+        pintar(otra.ok ? otra : r, otra.ok ? otra.estado : 'pasada');
+      } catch { b2.disabled = false; b2.textContent = t.seguro; alerta(t.error); }
+    };
+  };
+
+  const alerta = (msg) => {
+    const d = document.createElement('div'); d.className = 'aviso mal'; d.textContent = msg;
+    caja.prepend(d); setTimeout(() => d.remove(), 5000);
+  };
+  const mensaje = (msg) => { caja.innerHTML = `<h1>${t.titulo}</h1><div class="aviso mal">${esc(msg)}</div><p class="pie">SITALIQ</p>`; };
+
+  document.title = t.titulo;
+  if (!/^[0-9a-f-]{36}$/i.test(token)) return mensaje(t.noexiste);
+  rpc('reservas_consultar', { p_token: token })
+    .then((r) => {
+      if (!r.ok) return mensaje(t.noexiste);
+      t = T[r.idioma] || t;
+      document.documentElement.lang = T[r.idioma] ? r.idioma : 'es';
+      document.title = t.titulo;
+      pintar(r, r.estado);
+    })
+    .catch(() => mensaje(t.error));
+})();
+</script>
+</body>
+</html>
