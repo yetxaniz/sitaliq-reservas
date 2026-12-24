@@ -138,7 +138,7 @@
     }
     var max = E.info.max_personas;
     // Personas: − número + en una sola línea
-    h += '<div class="fila-pers"><span>' + T.personas + '</span><div class="pers"><button type="button" data-p="-1" aria-label="−" ' + (E.personas <= 1 ? 'disabled' : '') + '>−</button>' +
+    h += '<div class="fila-pers"><span part="titulo">' + T.personas + '</span><div class="pers"><button type="button" data-p="-1" aria-label="−" ' + (E.personas <= 1 ? 'disabled' : '') + '>−</button>' +
       '<b aria-live="polite">' + E.personas + '</b><button type="button" data-p="1" aria-label="+" ' + (E.personas >= max ? 'disabled' : '') + '>+</button></div></div>';
     if (E.personas >= max) {
       h += '<p class="nota">' + esc(T.grupo.replace('{n}', max)) + (E.info.telefono ? ' ' + T.llamar + ' <a class="enlace" href="tel:' +
