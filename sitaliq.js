@@ -278,8 +278,10 @@
   if (guardado && guardado.info && guardado.info.hoy === HOY) {
     E.info = guardado.info; E.mes = HOY.slice(0, 8) + '01'; E.personas = Math.min(2, E.info.max_personas);
     var gh = guardado.horas;
-    if (gh && gh.fecha && gh.horas && gh.horas.length && Date.now() - guardado.t < 15 * 60000 && abierto(gh.fecha)) {
-      E.fecha = gh.fecha; E.horas = gh.horas; E.auto = true; E.mes = gh.fecha.slice(0, 8) + '01';
+    if (gh && gh.fecha && gh.horas && gh.horas.length && abierto(gh.fecha)) { // del mismo día: se muestran ya y se actualizan enseguida
+      var yaHora = pad(ahora.getHours()) + ':' + pad(ahora.getMinutes());
+      E.horas = gh.fecha === HOY ? gh.horas.filter(function (x) { return x > yaHora; }) : gh.horas; // sin las horas que ya han pasado
+      if (E.horas.length) { E.fecha = gh.fecha; E.auto = true; E.mes = gh.fecha.slice(0, 8) + '01'; } else E.horas = null;
     }
   } else {
     E.info = { provisional: true, max_personas: 99, hoy: HOY, max_dias: 0, dias: [], cerrados: [], turnos: [] };
