@@ -8,6 +8,7 @@
  *
  * Opcionales: data-destino="#otro-id"  data-privacidad="https://.../privacidad"
  *             data-fondo="#ffffff"  data-texto="#2B2019"
+ * Estilo desde la web: #sitaliq-reservas::part(contenedor) { … }  y  ::part(titulo) { font-family: … }
  */
 (function () {
   'use strict';
@@ -144,7 +145,7 @@
         esc(E.info.telefono.replace(/[^\d+]/g, '')) + '">' + esc(E.info.telefono) + '</a>' : '') + '.</p>';
     }
     // Calendario a la izquierda y horas a la derecha (una debajo de otra si no cabe)
-    h += '<div class="eleccion"><div class="col-cal"><h3>' + T.elegirDia + '</h3>' + pintarMes() + '</div><div class="col-horas"><h3>' + T.horas + '</h3>';
+    h += '<div class="eleccion"><div class="col-cal"><h3 part="titulo">' + T.elegirDia + '</h3>' + pintarMes() + '</div><div class="col-horas"><h3 part="titulo">' + T.horas + '</h3>';
     if (!E.fecha) h += '<p class="aviso-dia">' + T.elijaDiaMsg + '</p>';
     else {
       if (E.cargandoHoras) h += '<p class="nota">' + T.cargando + '</p>';
@@ -156,7 +157,7 @@
     }
     h += '</div></div>';
     {
-      h += '<form novalidate><h3>' + T.susDatos + '</h3>' +
+      h += '<form novalidate><h3 part="titulo">' + T.susDatos + '</h3>' +
         '<label>' + T.nombre + '<input name="nombre" required maxlength="120" autocomplete="name"></label>' +
         '<label>' + T.contacto + '<input name="contacto" type="email" required maxlength="200" autocomplete="email" inputmode="email"></label>' +
         '<label>' + T.telefono + '<input name="telefono" type="tel" required maxlength="40" autocomplete="tel" inputmode="tel"></label>' +
@@ -213,7 +214,7 @@
 
   function pintarFin() {
     var r = E.fin, ok = r.estado === 'confirmada';
-    return '<div class="ok"><h3>' + (ok ? T.confirmada : T.pendiente) + '</h3>' + (ok ? '' : '<p class="nota">' + T.pendienteTxt + '</p>') +
+    return '<div class="ok"><h3 part="titulo">' + (ok ? T.confirmada : T.pendiente) + '</h3>' + (ok ? '' : '<p class="nota">' + T.pendienteTxt + '</p>') +
       '<p><b>' + esc(fmt(r.fecha, { weekday: 'long', day: 'numeric', month: 'long' })) + ' · ' + esc(r.hora) + ' · ' + r.personas + ' ' + T.pers + '</b></p>' +
       '<p class="nota">' + T.codigo + '</p><div class="cod">' + esc(r.codigo) + '</div><button class="enlace" data-otra>' + T.otra + '</button></div>';
   }
