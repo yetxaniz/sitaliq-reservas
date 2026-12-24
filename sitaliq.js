@@ -109,6 +109,7 @@
     '.cal button{height:1.95em;border:1px solid transparent;border-radius:4px;background:transparent;color:inherit;font:inherit;font-size:.95em;cursor:pointer;padding:0}' +
     '.cal button:hover:not(:disabled){border-color:' + L + '}.cal button:disabled{opacity:.25;cursor:default}' +
     '.cal button.sel{background:' + cfg.color + ';border-color:' + cfg.color + ';color:#fff}.cal .hoy{font-weight:700}' +
+    '@container (max-width:30em){.rw input,.rw textarea{font-size:16px}.rw .cal button{height:38px}.rw .horas button{min-height:40px}.rw .pers button{width:40px;height:36px}}' +
     '.horas{display:grid;grid-template-columns:repeat(auto-fill,minmax(3.6em,1fr));gap:.3em}.horas button{border:1px solid ' + L + ';background:transparent;color:inherit;border-radius:4px;padding:.3em 0;font:inherit;font-size:.88em;cursor:pointer}' +
     '.horas button:hover{background:' + SUAVE + '}.horas button.sel{background:' + cfg.color + ';border-color:' + cfg.color + ';color:#fff}' +
     '.nota{font-size:.9em;opacity:.7;margin:.4em 0}.err{color:#B42318;font-size:.9em;margin:.5em 0}' +
