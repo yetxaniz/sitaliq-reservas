@@ -121,6 +121,7 @@
     '.hp{position:absolute;left:-9999px;width:1px;height:1px;opacity:0}.ok{text-align:center;padding:.5em 0}.ok .cod{font-size:1.5em;font-weight:700;letter-spacing:.1em;margin:.25em 0 .8em}' +
     '.priv{font-size:.75em;opacity:.6;margin-top:.7em}.priv a{color:inherit}' +
     '.mensaje{margin:0 0 .8em;padding:.6em .75em;border-left:2px solid ' + L + ';font-size:.9em;line-height:1.45}' +
+    '.reserva{min-height:13em}' +
     '.pie{margin:1em 0 0;padding-top:.7em;border-top:1px solid ' + L + ';font-size:.8em;opacity:.7}';
 
   var E = { info: null, personas: 2, mes: null, fecha: null, horas: null, hora: null, cargandoHoras: false, error: '', fin: null };
@@ -141,13 +142,14 @@
     // Personas: − número + en una sola línea
     h += '<div class="fila-pers"><span part="titulo">' + T.personas + '</span><div class="pers"><button type="button" data-p="-1" aria-label="−" ' + (E.personas <= 1 ? 'disabled' : '') + '>−</button>' +
       '<b aria-live="polite">' + E.personas + '</b><button type="button" data-p="1" aria-label="+" ' + (E.personas >= max ? 'disabled' : '') + '>+</button></div></div>';
-    if (E.personas >= max) {
+    if (E.personas >= max && !E.info.provisional) {
       h += '<p class="nota">' + esc(T.grupo.replace('{n}', max)) + (E.info.telefono ? ' ' + T.llamar + ' <a class="enlace" href="tel:' +
         esc(E.info.telefono.replace(/[^\d+]/g, '')) + '">' + esc(E.info.telefono) + '</a>' : '') + '.</p>';
     }
     // Calendario a la izquierda y horas a la derecha (una debajo de otra si no cabe)
-    h += '<div class="eleccion"><div class="col-cal"><h3 part="titulo">' + T.elegirDia + '</h3>' + pintarMes() + '</div><div class="col-horas"><h3 part="titulo">' + T.horas + '</h3>';
-    if (!E.fecha) h += '<p class="aviso-dia">' + T.elijaDiaMsg + '</p>';
+    h += '<div class="eleccion"><div class="col-cal"><h3 part="titulo">' + T.elegirDia + '</h3>' + pintarMes() + '</div><div class="col-horas' + (E.info.provisional ? ' reserva' : '') + '"><h3 part="titulo">' + T.horas + '</h3>';
+    if (E.info.provisional) h += '';
+    else if (!E.fecha) h += '<p class="aviso-dia">' + T.elijaDiaMsg + '</p>';
     else {
       if (E.cargandoHoras) h += '<p class="nota">' + T.cargando + '</p>';
       else if (E.horas && !E.horas.length) h += '<p class="aviso-dia">' + T.sinHoras + '</p>';
@@ -234,7 +236,7 @@
   function each(sel, fn) { Array.prototype.forEach.call(root.querySelectorAll(sel), fn); }
 
   function cargarHoras() {
-    E.cargandoHoras = true; E.horas = null; pintar();
+    E.auto = false; E.cargandoHoras = true; E.horas = null; pintar();
     var pedido = E.fecha + '|' + E.personas;
     rpc('reservas_horas', { p_slug: cfg.negocio, p_fecha: E.fecha, p_personas: E.personas })
       .then(function (h) { if (pedido === E.fecha + '|' + E.personas) { E.horas = h || []; } })
@@ -264,27 +266,60 @@
   function mostrarError(f, msg) { E.error = msg; f.querySelector('.err').textContent = msg; }
 
   // ------------------------------------------------------------ inicio
-  pintar();
   if (!cfg.negocio || !/^https:\/\//.test(cfg.url) || !cfg.key) { E.error = T.E.NEGOCIO_NO_EXISTE; pintar(); return; }
+
+  // Para que se vea al instante: se dibuja ya la forma final (con lo guardado de la última visita, si lo hay)
+  // y los datos de los días y las horas de hoy se piden a la vez; al llegar se rellenan sin mover nada.
+  var ahora = new Date(), HOY = ahora.getFullYear() + '-' + pad(ahora.getMonth() + 1) + '-' + pad(ahora.getDate());
+  var CLAVE = 'sitaliq:' + cfg.negocio + ':' + cfg.idioma, guardado = null;
+  try { guardado = JSON.parse(localStorage.getItem(CLAVE)); } catch (e) {}
+  var horasHoy = rpc('reservas_horas', { p_slug: cfg.negocio, p_fecha: HOY, p_personas: 2 }).catch(function () { return null; });
+
+  if (guardado && guardado.info && guardado.info.hoy === HOY) {
+    E.info = guardado.info; E.mes = HOY.slice(0, 8) + '01'; E.personas = Math.min(2, E.info.max_personas);
+    var gh = guardado.horas;
+    if (gh && gh.fecha && gh.horas && gh.horas.length && Date.now() - guardado.t < 15 * 60000 && abierto(gh.fecha)) {
+      E.fecha = gh.fecha; E.horas = gh.horas; E.auto = true; E.mes = gh.fecha.slice(0, 8) + '01';
+    }
+  } else {
+    E.info = { provisional: true, max_personas: 99, hoy: HOY, max_dias: 0, dias: [], cerrados: [], turnos: [] };
+    E.mes = HOY.slice(0, 8) + '01';
+  }
+  pintar();
+
   rpc('reservas_info', { p_slug: cfg.negocio }).then(function (info) {
     if (!info) throw Object.assign(new Error('x'), { codigo: 'NEGOCIO_NO_EXISTE' });
-    E.info = info; E.mes = info.hoy.slice(0, 8) + '01';
-    E.personas = Math.min(2, info.max_personas);
+    var antes = E.info;
+    E.info = info;
+    E.personas = Math.min(E.personas, info.max_personas);
+    if (E.fecha && !abierto(E.fecha)) { E.fecha = null; E.horas = null; E.hora = null; E.auto = false; }
+    if (!E.fecha) E.mes = info.hoy.slice(0, 8) + '01';
     pintar();
-    primerDiaLibre();
-  }).catch(function (e) { E.error = textoError(e); pintar(); });
+    guardar();
+    if (!E.fecha || E.auto) primerDiaLibre(); // también refresca las horas que venían de la visita anterior
+  }).catch(function (e) { E.info = null; E.error = textoError(e); pintar(); });
+
+  function guardar() {
+    try { localStorage.setItem(CLAVE, JSON.stringify({ t: Date.now(), info: E.info, horas: E.auto ? { fecha: E.fecha, horas: E.horas } : null })); } catch (e) {}
+  }
 
   // Al abrir, se elige solo el primer día con horas libres (hoy o los siguientes, hasta 14 días abiertos)
   function primerDiaLibre() {
     var f = E.info.hoy, intentos = 0, fin = sumar(E.info.hoy, E.info.max_dias);
     function probar() {
       while (f <= fin && !abierto(f)) f = sumar(f, 1);
-      if (f > fin || ++intentos > 14 || E.fecha) return;
-      var dia = f;
-      rpc('reservas_horas', { p_slug: cfg.negocio, p_fecha: dia, p_personas: E.personas }).then(function (h) {
-        if (E.fecha) return; // el cliente ya ha elegido un día
-        if (h && h.length) { E.fecha = dia; E.mes = dia.slice(0, 8) + '01'; E.horas = h; pintar(); }
-        else { f = sumar(dia, 1); probar(); }
+      if (f > fin || ++intentos > 14 || (E.fecha && !E.auto)) return;
+      var dia = f, pers = E.personas;
+      var pedido = (dia === HOY && pers === 2) ? horasHoy : rpc('reservas_horas', { p_slug: cfg.negocio, p_fecha: dia, p_personas: pers });
+      pedido.then(function (h) {
+        if ((E.fecha && !E.auto) || pers !== E.personas) return; // el cliente ya ha elegido algo
+        if (h && h.length) {
+          var igual = E.fecha === dia && JSON.stringify(E.horas) === JSON.stringify(h);
+          E.fecha = dia; E.horas = h; E.auto = true; E.mes = dia.slice(0, 8) + '01';
+          if (E.hora && h.indexOf(E.hora) < 0) E.hora = null;
+          if (!igual) pintar();
+          guardar();
+        } else { f = sumar(dia, 1); probar(); }
       }).catch(function () {});
     }
     probar();
