@@ -8,7 +8,7 @@
  *
  * Opcionales: data-destino="#otro-id"  data-privacidad="https://.../privacidad"
  *             data-fondo="#ffffff"  data-texto="#2B2019"
- * Estilo desde la web: #sitaliq-reservas::part(contenedor) { … }  y  ::part(titulo) { font-family: … }
+ * Estilo desde la web: #sitaliq-reservas::part(contenedor), ::part(titulo) y ::part(boton) { … }
  */
 (function () {
   'use strict';
@@ -104,7 +104,7 @@
     '.rw h3{font-size:1em;margin:.9em 0 .35em;font-weight:600}.rw h3:first-child{margin-top:0}' +
     '.fila-pers{display:flex;align-items:center;gap:.6em;margin:0;opacity:1;font-size:1em}.fila-pers span{font-weight:600}.pers{display:inline-flex;align-items:center;border:1px solid ' + L + ';border-radius:4px}.pers button{width:2em;height:1.9em;border:0;background:transparent;color:inherit;font:inherit;font-size:1.05em;cursor:pointer;line-height:1}.pers button:hover:not(:disabled){background:' + SUAVE + '}.pers button:disabled{opacity:.3;cursor:default}.pers b{min-width:1.8em;text-align:center;font-weight:600}' +
     '.mes{display:flex;align-items:center;justify-content:space-between;margin-bottom:.25em}.mes b{font-weight:600;display:inline-block}.mes b::first-letter{text-transform:uppercase}' +
-    '.mes button{border:0;background:transparent;font:inherit;font-size:1.2em;cursor:pointer;color:inherit;padding:0 .5em;border-radius:4px}.mes button:hover:not(:disabled){background:' + SUAVE + '}.mes button:disabled{opacity:.2;cursor:default}' +
+    '.mes button{border:0;background:transparent;font:inherit;font-size:1.6em;line-height:1;cursor:pointer;color:' + cfg.color + ';padding:0 .35em .1em;border-radius:4px}.mes button:hover:not(:disabled){background:' + SUAVE + '}.mes button:disabled{opacity:.2;cursor:default}' +
     '.cal{display:grid;grid-template-columns:repeat(7,1fr);gap:1px;text-align:center}.cal .dsem{font-size:.75em;opacity:.55;padding:.15em 0}' +
     '.cal button{height:1.95em;border:1px solid transparent;border-radius:4px;background:transparent;color:inherit;font:inherit;font-size:.95em;cursor:pointer;padding:0}' +
     '.cal button:hover:not(:disabled){border-color:' + L + '}.cal button:disabled{opacity:.25;cursor:default}' +
@@ -164,7 +164,7 @@
         '<label>' + T.comentarios + '<textarea name="comentarios" maxlength="1000" placeholder="' + esc(T.comentariosPh) + '"></textarea></label>' +
         '<input class="hp" name="web" tabindex="-1" autocomplete="off" aria-hidden="true">' +
         '<p class="err" role="alert">' + esc(E.error) + '</p>' +
-        '<button class="enviar" type="submit">' + T.reservar + '</button>' +
+        '<button class="enviar" part="boton" type="submit">' + T.reservar + '</button>' +
         '<p class="priv">' + T.privacidad + (cfg.privacidad ? ' <a href="' + esc(cfg.privacidad) + '" target="_blank" rel="noopener">' + T.politica + '</a>' : '') + '</p></form>';
     }
     // Lo que el cliente ya ha escrito se mantiene al cambiar de día u hora
@@ -270,5 +270,22 @@
     E.info = info; E.mes = info.hoy.slice(0, 8) + '01';
     E.personas = Math.min(2, info.max_personas);
     pintar();
+    primerDiaLibre();
   }).catch(function (e) { E.error = textoError(e); pintar(); });
+
+  // Al abrir, se elige solo el primer día con horas libres (hoy o los siguientes, hasta 14 días abiertos)
+  function primerDiaLibre() {
+    var f = E.info.hoy, intentos = 0, fin = sumar(E.info.hoy, E.info.max_dias);
+    function probar() {
+      while (f <= fin && !abierto(f)) f = sumar(f, 1);
+      if (f > fin || ++intentos > 14 || E.fecha) return;
+      var dia = f;
+      rpc('reservas_horas', { p_slug: cfg.negocio, p_fecha: dia, p_personas: E.personas }).then(function (h) {
+        if (E.fecha) return; // el cliente ya ha elegido un día
+        if (h && h.length) { E.fecha = dia; E.mes = dia.slice(0, 8) + '01'; E.horas = h; pintar(); }
+        else { f = sumar(dia, 1); probar(); }
+      }).catch(function () {});
+    }
+    probar();
+  }
 })();
